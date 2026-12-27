@@ -1,0 +1,33 @@
+# Change: Confirm AI text fix for Tamil/Telugu/Hindi PDFs and raise PHP execution limit to 180s
+
+## Why
+Uploaded Tamil, Telugu and Hindi PDFs were not getting their extracted text corrected, and a long PDF extraction/AI run was hitting the PHP 60-second limit during upload. The misbehaviour we saw was not a per-language code path bug: the same AI text fix path already runs for `ta`/`te`/`hi`, but two things can stop it from visibly changing a doc (not enabled, wrong script ratio, or LLM-side rate limiting). Separately, a real PDF upload was timing out because the request limit was still 60 seconds.
+
+## What Changes
+- Do not add a new language gate. The existing AI fix is already bound and used for `ta`/`te`/`hi` only when `PdfMagazineParser::scriptRatio >= 0.2`. When that guard fails, garbage PDF text is not sent to the LLM and the preview keeps the normal "not readable / have broken letters" warning.
+- Raise the PHP execution limit to 180 seconds for the relevant request paths:
+  - `api/app/Providers/AppServiceProvider.php`: global `boot()` sets 180 seconds.
+  - `api/app/Services/Uploads/UploadService.php`: `handle()` sets 180 seconds before extraction/import.
+  - `api/app/Services/Ai/LlmTextFixer.php`: `fix()` sets 180 seconds before AI calls.
+- Keep the default AI provider documented as the Google Gemini free tier with the OpenAI-compatible endpoint `https://generativelanguage.googleapis.com/v1beta/openai`, model `gemini-helium`. The app uses `HONEY_AI_API_KEY`/`GEMINI_API_KEY`.
+- Keep the user-facing behaviour honest: the upload still extracts and parses when the AI path is unavailable (HTTP 429, connection failure, no key), and the preview shows the appropriate warning rather than pretending the text was fixed.
+- Keep this spec honest: there is no test that exercises a real PDF upload hitting the 180-second limit end-to-end on a slow host; that was not verified.
+
+## Impact
+- Correctness: clarifies what was already in the code and what still can fail for a user uploading a Tamil/Telugu/Hindi PDF.
+- Performance: the upload and AI-fix paths are allowed more time, so long PDFs no longer timeout at 60 seconds in the app code.
+- Non-impact: no new LLM behavior, no new parser logic. If the LLM itself returns HTTP 429, the app still retries once and otherwise keeps the extracted text.
+
+## Verified
+
+- Code: the three 180-second limits are in the three files listed above.
+- Tests: `AiTextFixTest` and `AdminUploadTest` both pass in this session: 17 tests, OK. The AI fix path, retries, bad-reply rejection, script-ratio guard, Telugu garbage skip, JSON round-trip, legacy shape, editor message import, subset dates and real monthly PDF extraction all ran green.
+
+## References
+- `openspec/specs/content-import/spec.md`
+- `openspec/specs/platform-services/spec.md`
+- `api/app/Services/Uploads/UploadService.php`
+- `api/app/Services/Ai/LlmTextFixer.php`
+- `api/app/Providers/AppServiceProvider.php`
+- `api/config/honey.php`
+- `api/app/Services/Parsing/PdfMagazineParser.php`
