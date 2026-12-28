@@ -24,9 +24,19 @@ class AdminBookController extends Controller
 
     public function status(Request $request): JsonResponse
     {
-        [$month, $year] = $this->monthAndYear($request);
+        try {
+            [$month, $year] = $this->monthAndYear($request);
 
-        return response()->json(['data' => $this->service->status($year, $month)]);
+            return response()->json(['data' => $this->service->status($year, $month)]);
+        } catch (ValidationException $error) {
+            throw $error;
+        } catch (Throwable $error) {
+            report($error);
+
+            return response()->json([
+                'message' => $error->getMessage() ?: 'The book status could not be loaded.',
+            ], 503);
+        }
     }
 
     public function generate(Request $request): Response|JsonResponse
@@ -61,6 +71,76 @@ class AdminBookController extends Controller
             'Content-Length' => (string) $book['bytes'],
             'X-Book-Archive' => $book['archive_path'],
             'Cache-Control' => 'no-store',
+        ]);
+    }
+
+    /**
+     * Return the book HTML. The admin's browser prints it to PDF, so the server
+     * does not need Chrome or proc_open.
+     */
+    public function bookHtml(Request $request): JsonResponse
+    {
+        if (function_exists('set_time_limit')) {
+            @set_time_limit(600);
+        }
+
+        @ini_set('max_execution_time', '600');
+
+        $data = $request->validate([
+            'language' => ['required', 'string', Rule::exists('languages', 'code')->where(fn ($query) => $query->where('is_active', true))],
+            'month' => ['required', 'integer', 'between:1,12'],
+            'year' => ['required', 'integer', 'between:2000,2100'],
+        ]);
+
+        try {
+            $book = $this->service->html((int) $data['year'], (int) $data['month'], (string) $data['language']);
+        } catch (ValidationException $error) {
+            throw $error;
+        } catch (Throwable $error) {
+            report($error);
+
+            return response()->json([
+                'message' => $error->getMessage() ?: 'The PDF book page could not be made.',
+            ], 503);
+        }
+
+        return response()->json([
+            'data' => [
+                'filename' => $book['filename'],
+                'html' => $book['html'],
+            ],
+        ]);
+    }
+
+    /**
+     * Save the PDF that the admin printed from the browser. It is stored in the
+     * same place as a generated book, so the Downloads page offers it.
+     */
+    public function upload(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'language' => ['required', 'string', Rule::exists('languages', 'code')->where(fn ($query) => $query->where('is_active', true))],
+            'month' => ['required', 'integer', 'between:1,12'],
+            'year' => ['required', 'integer', 'between:2000,2100'],
+            'file' => ['required', 'file', 'mimes:pdf', 'max:102400'],
+        ]);
+        $bytes = (string) file_get_contents($request->file('file')->getRealPath());
+
+        try {
+            $saved = $this->service->storeUploaded((int) $data['year'], (int) $data['month'], (string) $data['language'], $bytes);
+        } catch (ValidationException $error) {
+            throw $error;
+        } catch (Throwable $error) {
+            report($error);
+
+            return response()->json([
+                'message' => $error->getMessage() ?: 'The PDF book could not be saved.',
+            ], 503);
+        }
+
+        return response()->json([
+            'message' => "{$saved['filename']} is saved. The Downloads page now offers this book.",
+            'data' => $this->service->status((int) $data['year'], (int) $data['month']),
         ]);
     }
 

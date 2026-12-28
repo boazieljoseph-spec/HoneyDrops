@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
+import { apiUrl } from '../api';
 import { MONTHS, parseISO, todayISO } from '../date';
 import {
   adminApi,
@@ -22,6 +23,37 @@ function clearInput(ref: { current: HTMLInputElement | null }): void {
   if (ref.current) {
     ref.current.value = '';
   }
+}
+
+function escapeHtml(value: string): string {
+  return value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+
+// Add a print bar to the book page. The browser prints the page to PDF, so the
+// server needs no Chrome. The bar is hidden when the page is printed.
+function printPageHtml(bookHtml: string, filename: string): string {
+  const head =
+    '<style>' +
+    '.hd-print-bar{position:fixed;top:0;left:0;right:0;z-index:99999;display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:14px;padding:10px 16px;background:#0e3b2e;color:#fff6df;font:600 14px/1.4 Arial,sans-serif;box-shadow:0 4px 14px rgba(0,0,0,.25);}' +
+    '.hd-print-bar button{padding:8px 18px;border:0;border-radius:999px;background:#f4c35a;color:#2b1a08;font:700 14px Arial,sans-serif;cursor:pointer;}' +
+    '.hd-print-bar small{font-weight:400;opacity:.9;}' +
+    '@media print{.hd-print-bar{display:none!important;}}' +
+    '</style>';
+  const bar =
+    '<div class="hd-print-bar"><button type="button" onclick="window.print()">Print / Save as PDF</button>' +
+    '<small>In the print dialog, choose \u201cSave as PDF\u201d as the printer. File name: ' +
+    escapeHtml(filename) +
+    '</small></div>';
+  const script =
+    '<script>document.title=' +
+    JSON.stringify(filename.replace(/\.pdf$/i, '')) +
+    ';window.addEventListener("load",function(){window.setTimeout(function(){window.print();},500);});<' +
+    '/script>';
+  let html = bookHtml;
+  html = html.includes('</head>') ? html.replace('</head>', head + '</head>') : head + html;
+  html = html.includes('</body>') ? html.replace('</body>', bar + script + '</body>') : html + bar + script;
+
+  return html;
 }
 
 export function AdminBooks() {
@@ -55,26 +87,56 @@ export function AdminBooks() {
     load(year, month);
   }, [year, month, load]);
 
-  const generate = async (language: BookLanguageStatus) => {
-    setWorking(language.code);
+  const openPrint = async (language: BookLanguageStatus) => {
+    const popup = window.open('', '_blank');
+
+    if (!popup) {
+      setResult({
+        tone: 'error',
+        text: 'The browser blocked the print window. Allow pop-ups for this site and try again.',
+      });
+      return;
+    }
+
+    popup.document.write('<p style="font:16px Arial,sans-serif;padding:24px">Making the book page…</p>');
+    setWorking(`print:${language.code}`);
     setResult(null);
 
     try {
-      const { blob, filename } = await adminApi.generateBook(language.code, year, month);
+      const { html, filename } = await adminApi.bookHtml(language.code, year, month);
+      const blob = new Blob([printPageHtml(html, filename)], { type: 'text/html;charset=utf-8' });
       const url = URL.createObjectURL(blob);
-      const link = document.createElement('a');
-      link.href = url;
-      link.download = filename;
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-      window.setTimeout(() => URL.revokeObjectURL(url), 4000);
+      popup.location.replace(url);
+      window.setTimeout(() => URL.revokeObjectURL(url), 120000);
 
       setResult({
         tone: 'ok',
-        text: `${filename} is generated. The Downloads page now offers this book for ${language.name}.`,
+        text: `The print page opened in a new tab. In the print dialog choose \u201cSave as PDF\u201d and save ${filename}. Then use \u201cUpload saved PDF\u201d for ${language.name} to publish it on the Downloads page.`,
       });
-      load(year, month);
+    } catch (caught) {
+      popup.close();
+      setResult({ tone: 'error', text: validationMessages(caught).join(' ') });
+    } finally {
+      setWorking('');
+    }
+  };
+
+  const uploadPdf = async (language: BookLanguageStatus, file: File) => {
+    setWorking(`upload:${language.code}`);
+    setResult(null);
+
+    try {
+      const form = new FormData();
+      form.append('language', language.code);
+      form.append('month', String(month));
+      form.append('year', String(year));
+      form.append('file', file);
+      const latest = await adminApi.uploadBookPdf(form);
+      setStatus(latest);
+      setResult({
+        tone: 'ok',
+        text: `${file.name} is saved. The Downloads page now offers this book for ${language.name}.`,
+      });
     } catch (caught) {
       setResult({ tone: 'error', text: validationMessages(caught).join(' ') });
     } finally {
@@ -96,9 +158,10 @@ export function AdminBooks() {
           The book uses one selected language only. It has a colourful cover like the printed magazine, the Editor's
           desk, one page for each day of the month, and a premium last page. You can build the book when every day
           exists for that language. The Editor's desk for other languages is translated from English when you did not
-          upload one. Empty pages are added at the end so the total page count can be divided by 4 for printing. The
-          generated PDF is saved for the Downloads page and is offered there in place of the imported PDF for that
-          month. The imported file stays safe.
+          upload one. Empty pages are added at the end so the total page count can be divided by 4 for printing.
+          Click \u201cOpen print page\u201d, choose \u201cSave as PDF\u201d in the browser print dialog, then click
+          \u201cUpload saved PDF\u201d to publish it. The book is offered on the Downloads page in place of the
+          imported PDF for that month. The imported file stays safe.
         </p>
 
         <div className="admin-grid-2">
@@ -241,7 +304,7 @@ export function AdminBooks() {
                     {language.generated && (
                       <a
                         className="btn btn--ghost btn--small"
-                        href={`/api/v1/downloads/${year}/${month}/${language.code}`}
+                        href={apiUrl(`/api/v1/downloads/${year}/${month}/${language.code}`)}
                         target="_blank"
                         rel="noreferrer"
                       >
@@ -251,16 +314,37 @@ export function AdminBooks() {
                     <button
                       type="button"
                       className="btn btn--gold btn--small"
-                      onClick={() => generate(language)}
+                      onClick={() => openPrint(language)}
                       disabled={!language.complete || working !== ''}
                       title={language.complete ? undefined : 'Add the missing input first.'}
                     >
-                      {working === language.code
-                        ? 'Building PDF…'
+                      {working === `print:${language.code}`
+                        ? 'Opening print page…'
                         : language.generated
-                          ? 'Rebuild PDF book'
-                          : 'Generate PDF book'}
+                          ? 'Rebuild PDF book (print page)'
+                          : 'Open print page'}
                     </button>
+                    {language.complete && (
+                      <label
+                        className={`btn btn--ghost btn--small admin-book-upload${working !== '' ? ' is-disabled' : ''}`}
+                        title="Choose the PDF you saved from the print dialog."
+                      >
+                        {working === `upload:${language.code}` ? 'Saving PDF…' : 'Upload saved PDF'}
+                        <input
+                          type="file"
+                          accept="application/pdf,.pdf"
+                          hidden
+                          disabled={working !== ''}
+                          onChange={(event) => {
+                            const file = event.target.files?.[0];
+                            event.target.value = '';
+                            if (file) {
+                              void uploadPdf(language, file);
+                            }
+                          }}
+                        />
+                      </label>
+                    )}
                   </div>
                 </div>
               );

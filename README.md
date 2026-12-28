@@ -41,6 +41,25 @@ The admin account is seeded from `api/.env`:
 
 Use the email and password from your own `api/.env`. Keep `.env` out of git.
 
+## Run from XAMPP htdocs (SQLite, drop-in demo)
+
+Copy the whole project folder into `C:\xampp\htdocs` (for example `htdocs\ForGodByGod`) and open `http://localhost/ForGodByGod/`. The root `index.php` and `.htaccess` route everything to Laravel and serve the built React files from `api/public`.
+
+- `api/.env` is set to `DB_CONNECTION=sqlite` with `DB_SQLITE_DATABASE=database/database.sqlite` (already imported with content).
+- `api/.env` is in production mode (`APP_ENV=production`, `APP_DEBUG=false`).
+- `npm run build` in `web/` builds to `web/dist`, copies its files into `api/public`, and deletes `web/dist`. No `dist` folder remains in `api/public`.
+- AddHandler for PHP 8.2 is not needed on XAMPP; it uses the installed PHP.
+- Admin demo login: `admin@honeydrops.test` / `HoneyDrops@2026`.
+
+## Production app URL
+
+The production app URL is `https://honeydropsonline.com/prepare`.
+
+- Upload the project folder as `public_html/prepare` (the folder name sets the `/prepare` base path).
+- Set `APP_URL=https://honeydropsonline.com/prepare` in `api/.env`.
+- Run `npm run build` in `web/` so the built React files are copied from `web/dist` into `api/public` with no `dist` folder.
+- React reads the `/prepare` base path from Laravel at runtime, so no separate base-path build is needed.
+
 ## Local database
 
 MySQL `127.0.0.1:3306`, user `root`, empty password, database `honeydropsdb` (see `api/.env`).
@@ -61,7 +80,8 @@ php artisan test                            # 30 tests (uses honeydropsdb_test)
 cd web
 npm install
 npm run typecheck                           # tsc --noEmit
-npm run build                               # typecheck + production build
+npm run build                               # typecheck + build, move web/dist files into api/public (no dist left)
+npm run build:android                       # separate dist/ build for Capacitor Android
 ```
 
 ## Content workflow

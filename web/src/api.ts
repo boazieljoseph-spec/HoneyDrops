@@ -103,10 +103,22 @@ export class ApiError extends Error {
 
 type RequestOptions = RequestInit & { token?: string | null };
 
-const apiBaseUrl = (import.meta.env.VITE_API_BASE_URL ?? '').trim().replace(/\/+$/, '');
+const runtimeBase = (
+  (typeof window !== 'undefined' && (window as unknown as { __HD_BASE__?: string }).__HD_BASE__) ||
+  ''
+).replace(/\/+$/, '');
 
-function apiUrl(path: string): string {
+const apiBaseUrl =
+  (import.meta.env.VITE_API_BASE_URL ?? '').trim().replace(/\/+$/, '') || runtimeBase;
+
+export function apiUrl(path: string): string {
   return `${apiBaseUrl}${path.startsWith('/') ? path : `/${path}`}`;
+}
+
+// Prefix a public file path (for example /images/logo.png) with the app base
+// path so it loads from /prepare/... instead of the domain root.
+export function assetUrl(path: string): string {
+  return `${runtimeBase}${path.startsWith('/') ? path : `/${path}`}`;
 }
 
 export async function request<T>(path: string, options: RequestOptions = {}): Promise<T> {

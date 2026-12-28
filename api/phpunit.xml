@@ -27,6 +27,7 @@
         <env name="DB_HOST" value="127.0.0.1"/>
         <env name="DB_PORT" value="3306"/>
         <env name="DB_DATABASE" value="honeydropsdb_test"/>
+        <env name="DB_SQLITE_DATABASE" value="database/testing.sqlite"/>
         <env name="DB_USERNAME" value="root"/>
         <env name="DB_PASSWORD" value=""/>
         <env name="SESSION_DRIVER" value="array"/>

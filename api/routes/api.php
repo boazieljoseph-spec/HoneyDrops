@@ -47,6 +47,8 @@ Route::prefix('v1')->group(function () {
 
             Route::get('books/status', [AdminBookController::class, 'status']);
             Route::post('books/generate', [AdminBookController::class, 'generate']);
+            Route::post('books/html', [AdminBookController::class, 'bookHtml']);
+            Route::post('books/upload', [AdminBookController::class, 'upload']);
             Route::post('books/extras', [AdminBookController::class, 'saveExtras']);
             Route::post('books/editor', [AdminBookController::class, 'saveEditor']);
         });

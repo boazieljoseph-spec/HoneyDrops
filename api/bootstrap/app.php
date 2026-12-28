@@ -6,6 +6,18 @@ use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Request;
 
+/*
+ * Some shared hosts run PHP with mbstring but without mbregex support, so
+ * mb_split() is undefined and Laravel's Str::studly() fails. Provide a PCRE
+ * fallback only when the function is missing.
+ */
+if (! function_exists('mb_split')) {
+    function mb_split(string $pattern, string $string, int $limit = -1): array|false
+    {
+        return preg_split('~'.$pattern.'~u', $string, $limit);
+    }
+}
+
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
         web: __DIR__.'/../routes/web.php',

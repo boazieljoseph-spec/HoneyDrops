@@ -1,7 +1,7 @@
 <?php
 
 use Illuminate\Database\Migrations\Migration;
-use Illuminate\Support\Facades\DB;
+use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
@@ -10,34 +10,32 @@ return new class extends Migration
      * The old site tables stay exactly as they are. On the live database they
      * already exist, so this migration does nothing. On a fresh database or in
      * tests it creates the same columns so the app can run.
+     *
+     * Uses the Schema builder (not raw MySQL DDL) so the same migration runs
+     * on MySQL, MariaDB and SQLite.
      */
     public function up(): void
     {
         if (! Schema::hasTable('daily_devotion')) {
-            DB::statement(<<<'SQL'
-                CREATE TABLE `daily_devotion` (
-                  `id` int(11) NOT NULL AUTO_INCREMENT,
-                  `date` date NOT NULL,
-                  `month` varchar(3) NOT NULL,
-                  `year` year(4) NOT NULL,
-                  `read_verse` text NOT NULL,
-                  `title` text NOT NULL,
-                  `verse` text NOT NULL,
-                  `paragraph_1` text NOT NULL,
-                  `paragraph_2` text NOT NULL,
-                  `prayer` text NOT NULL,
-                  PRIMARY KEY (`id`)
-                ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci
-                SQL);
+            Schema::create('daily_devotion', function (Blueprint $table) {
+                $table->increments('id');
+                $table->date('date');
+                $table->string('month', 3);
+                $table->unsignedSmallInteger('year');
+                $table->text('read_verse');
+                $table->text('title');
+                $table->text('verse');
+                $table->text('paragraph_1');
+                $table->text('paragraph_2');
+                $table->text('prayer');
+            });
         }
 
         if (! Schema::hasTable('editors_message')) {
-            DB::statement(<<<'SQL'
-                CREATE TABLE `editors_message` (
-                  `month_year` char(7) NOT NULL,
-                  `content` text NOT NULL
-                ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
-                SQL);
+            Schema::create('editors_message', function (Blueprint $table) {
+                $table->char('month_year', 7);
+                $table->text('content');
+            });
         }
     }
 

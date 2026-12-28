@@ -2127,6 +2127,11 @@ p {
   background: var(--sand);
 }
 
+.support-badge__icon img {
+  width: 20px;
+  height: 20px;
+}
+
 .support-badge small {
   display: block;
   font-size: 0.54rem;
@@ -5305,6 +5310,15 @@ p {
 
 .admin-book-row__actions .btn {
   text-decoration: none;
+}
+
+.admin-book-row__actions label.btn {
+  cursor: pointer;
+}
+
+.admin-book-row__actions label.btn.is-disabled {
+  opacity: 0.55;
+  pointer-events: none;
 }
 
 .admin-book-pages__langs {

@@ -1,0 +1,38 @@
+# Drop-in Apache entry for XAMPP htdocs (root or any sub-folder).
+# Routes everything to the Laravel front controller in index.php while
+# serving the built React assets from api/public.
+
+Options -Indexes -MultiViews
+DirectoryIndex index.php
+
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+
+    # Pass the Authorization header (JWT admin API) through to PHP.
+    RewriteCond %{HTTP:Authorization} .
+    RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
+
+    # Block hidden files and private project paths.
+    RewriteRule ^\. - [F,L]
+    RewriteRule ^(web|docs|openspec|design|scripts)(/|$) - [F,L]
+    RewriteRule \.(md|sql|zip|apk|log|lock|json|example)$ - [F,L]
+
+    # Built frontend assets live in api/public.
+    RewriteCond %{REQUEST_FILENAME} !-f
+    RewriteRule ^assets/(.*)$ api/public/assets/$1 [L]
+    RewriteCond %{REQUEST_FILENAME} !-f
+    RewriteRule ^images/(.*)$ api/public/images/$1 [L]
+    RewriteCond %{REQUEST_FILENAME} !-f
+    RewriteRule ^(favicon\.ico|favicon\.png|favicon\.svg|apple-touch-icon\.png|icon-192\.png|icon-512\.png|robots\.txt|site\.webmanifest|_icon-check\.png)$ api/public/$1 [L]
+
+    # Never serve files inside api/ directly (protects .env, storage, vendor, database).
+    RewriteCond %{REQUEST_FILENAME} -f
+    RewriteRule ^api/ - [F,L]
+    RewriteCond %{REQUEST_FILENAME} -d
+    RewriteRule ^api/ - [F,L]
+
+    # Send all other requests to Laravel.
+    RewriteCond %{REQUEST_FILENAME} !-f
+    RewriteCond %{REQUEST_FILENAME} !-d
+    RewriteRule ^ index.php [L]
+</IfModule>

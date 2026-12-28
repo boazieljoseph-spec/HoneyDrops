@@ -1,4 +1,4 @@
-import { ApiError, request } from '../api';
+import { ApiError, apiUrl, request } from '../api';
 
 export type AdminUser = {
   id: number;
@@ -288,15 +288,15 @@ export const adminApi = {
       body: form,
     }).then((r) => r.data),
 
-  generateBook: async (language: string, year: number, month: number): Promise<{ blob: Blob; filename: string }> => {
+  bookHtml: async (language: string, year: number, month: number): Promise<{ filename: string; html: string }> => {
     const token = getToken();
     let response: Response;
 
     try {
-      response = await fetch('/api/v1/admin/books/generate', {
+      response = await fetch(apiUrl('/api/v1/admin/books/html'), {
         method: 'POST',
         headers: {
-          Accept: 'application/pdf, application/json',
+          Accept: 'application/json',
           'Content-Type': 'application/json',
           ...(token ? { Authorization: `Bearer ${token}` } : {}),
         },
@@ -320,16 +320,19 @@ export const adminApi = {
         window.dispatchEvent(new Event('hd-admin-unauthorized'));
       }
 
-      throw new ApiError(body?.message ?? `The PDF book could not be generated (${response.status}).`, response.status, body?.errors);
+      throw new ApiError(body?.message ?? `The print page could not be made (${response.status}).`, response.status, body?.errors);
     }
 
-    const blob = await response.blob();
-    const disposition = response.headers.get('Content-Disposition') ?? '';
-    const match = /filename\*?=(?:UTF-8'')?"?([^";]+)"?/i.exec(disposition);
-    const filename = match ? decodeURIComponent(match[1]) : `${language.toUpperCase()}-${year}.pdf`;
+    const body = (await response.json()) as { data: { filename: string; html: string } };
 
-    return { blob, filename };
+    return body.data;
   },
+
+  uploadBookPdf: (form: FormData) =>
+    admin<{ message: string; data: BookStatus }>('/api/v1/admin/books/upload', {
+      method: 'POST',
+      body: form,
+    }).then((r) => r.data),
 };
 
 export function validationMessages(error: unknown): string[] {

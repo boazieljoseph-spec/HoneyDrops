@@ -3,6 +3,24 @@
 use Illuminate\Support\Str;
 use Pdo\Mysql;
 
+// Resolve a relative SQLite path against the Laravel base path so the app
+// works no matter what the web server working directory is.
+$sqliteDatabase = (static function () {
+    $path = env('DB_SQLITE_DATABASE');
+
+    if (! is_string($path) || trim($path) === '') {
+        return database_path('database.sqlite');
+    }
+
+    $path = trim($path);
+
+    if (str_starts_with($path, '/') || preg_match('#^[A-Za-z]:[\\\\/]#', $path) === 1) {
+        return $path;
+    }
+
+    return base_path($path);
+})();
+
 return [
 
     /*
@@ -35,7 +53,9 @@ return [
         'sqlite' => [
             'driver' => 'sqlite',
             'url' => env('DB_URL'),
-            'database' => env('DB_DATABASE', database_path('database.sqlite')),
+            // Separate from MySQL: SQLite uses its own file path env var so the
+            // two connections do not share/override each other when switching.
+            'database' => $sqliteDatabase,
             'prefix' => '',
             'foreign_key_constraints' => env('DB_FOREIGN_KEYS', true),
             'busy_timeout' => null,

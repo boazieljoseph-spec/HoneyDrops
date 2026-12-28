@@ -2,9 +2,11 @@
 
 This guide covers moving the Laravel API, MySQL database, React site, and Android app to a production host. It assumes the web site and API are served on the same HTTPS origin, with `/api` and `/up` routed to Laravel. The web client currently uses same-origin API requests by default. The Android build can use a separate API origin through `VITE_API_BASE_URL`.
 
+The current production app URL is `https://honeydropsonline.com/prepare`. Place the project folder in `public_html/prepare` and set `APP_URL=https://honeydropsonline.com/prepare`. The front end reads `/prepare` at runtime, so no base-path rebuild is needed.
+
 ## 1. Prepare the destination
 
-Provision a host with PHP 8.2+, Composer 2, Node.js 20+, MySQL/MariaDB, and Nginx or Apache. For monthly PDF book generation, install Chrome/Chromium or Edge in headless mode. The web document root must be `web/dist`; the Laravel public document root is `api/public` and must not expose the rest of `api/`.
+Provision a host with PHP 8.2+, Composer 2, Node.js 20+, MySQL/MariaDB, and Nginx or Apache. For monthly PDF book generation, install Chrome/Chromium or Edge in headless mode. The built React site is placed directly inside `api/public` (no `dist` folder); the Laravel public document root is `api/public` and must not expose the rest of `api/`.
 
 Create a production database and a dedicated database user with access only to that database. Keep the database reachable from the API host. Use HTTPS for both the site and API.
 
@@ -40,7 +42,7 @@ Create `api/.env` from `.env.example`, then set at least:
 ```dotenv
 APP_ENV=production
 APP_DEBUG=false
-APP_URL=https://YOUR_SITE_DOMAIN
+APP_URL=https://honeydropsonline.com/prepare
 APP_TIMEZONE=Asia/Kolkata
 
 DB_CONNECTION=mysql
@@ -110,12 +112,12 @@ The app's uploads and archive PDFs remain private and are downloaded through API
 
 ## 5. Route the site and API
 
-Build and serve the React app as static files from `web/dist`. Configure the web server so:
+The production build writes the React files directly into `api/public` (`index.html`, `assets/`, `images/`, favicons and manifest) with no `dist` subfolder. Configure the web server so:
 
 - `/api/*` is passed to the Laravel front controller at `api/public/index.php`.
 - `/up` is passed to Laravel as its health endpoint.
-- Other site paths serve matching static files or fall back to `web/dist/index.html` for React Router.
-- PHP requests can reach Laravel `public/index.php`, while `api/.env`, `api/storage/`, and source files remain inaccessible over HTTP.
+- Other site paths serve matching static files from `api/public` or fall back to `api/public/index.html` for React Router. Laravel's `routes/web.php` serves that `index.html` and injects the current base path (for example `/prepare`).
+- PHP requests can reach the Laravel front controller, while `api/.env`, `api/storage/`, and source files remain inaccessible over HTTP.
 
 The default `VITE_API_BASE_URL` is blank, so the production web site requests `/api/v1/...` on its own origin. This avoids browser CORS checks. For a separately hosted API and the bundled Android app, set `VITE_API_BASE_URL` for that build and set `HONEY_CORS_ALLOWED_ORIGINS` to a comma-separated list of the web origin and `https://localhost` (the Android WebView origin). CORS is not authentication; admin routes still require the JWT bearer token.
 
@@ -138,16 +140,16 @@ npm run typecheck
 npm run build
 ```
 
-Deploy the contents of `web/dist/` to the static web root. For the normal same-origin deployment, leave `VITE_API_BASE_URL` blank. Build output includes the current PWA and favicon assets.
+`npm run build` builds into `web/dist`, copies its files into `api/public` (`index.html`, `assets/`, `images/`, favicons and manifest), and then deletes `web/dist`. No `dist` subfolder is created in `api/public`. For the normal same-origin deployment, leave `VITE_API_BASE_URL` blank. Build output includes the current PWA and favicon assets.
 
 Check these URLs after DNS and HTTPS are ready:
 
 ```text
-https://YOUR_SITE_DOMAIN/
-https://YOUR_SITE_DOMAIN/up
-https://YOUR_SITE_DOMAIN/api/v1/languages
-https://YOUR_SITE_DOMAIN/devotions/today
-https://YOUR_SITE_DOMAIN/admin
+https://honeydropsonline.com/prepare/
+https://honeydropsonline.com/prepare/up
+https://honeydropsonline.com/prepare/api/v1/languages
+https://honeydropsonline.com/prepare/devotions/today
+https://honeydropsonline.com/prepare/admin
 ```
 
 Sign into `/admin` with the configured production admin account. Confirm devotions, downloads, and editor messages load before importing or editing content.
@@ -159,9 +161,9 @@ The Android app packages the web build inside the APK. It must know the producti
 In PowerShell, from `web/`, set the production API origin and create the build:
 
 ```powershell
-$env:VITE_API_BASE_URL = 'https://YOUR_SITE_DOMAIN'
+$env:VITE_API_BASE_URL = 'https://honeydropsonline.com/prepare'
 npm ci
-npm run build
+npm run build:android
 npx cap copy android
 ```
 

@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom';
+import { assetUrl } from '../api';
 import { Reveal } from '../parallax';
 import { PageHero } from '../components/PageHero';
 import { DropMark } from '../components/Logo';
@@ -88,7 +89,7 @@ export function SupportPage() {
           <aside className="support-visual">
             <Reveal delay={100}>
               <figure className="support-photo">
-                <img src="/images/support-seedling.jpg" alt="Hands holding a young seedling" loading="lazy" />
+                <img src={assetUrl('/images/support-seedling.jpg')} alt="Hands holding a young seedling" loading="lazy" />
                 <figcaption>
                   <span className="support-badge__icon">
                     <DropMark size={24} />

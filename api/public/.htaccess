@@ -11,6 +11,8 @@ AddHandler application/x-httpd-php82 .php
 
     RewriteEngine On
 
+    DirectoryIndex index.html index.php
+
     # Handle Authorization Header
     RewriteCond %{HTTP:Authorization} .
     RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]

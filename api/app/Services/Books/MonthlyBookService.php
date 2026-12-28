@@ -74,6 +74,46 @@ class MonthlyBookService
 
         @ini_set('max_execution_time', '1200');
 
+        $book = $this->html($year, $month, $language);
+        $language = strtolower(trim($language));
+        $workDir = storage_path('app/book-tmp');
+
+        if (! is_dir($workDir) && ! @mkdir($workDir, 0775, true) && ! is_dir($workDir)) {
+            throw new RuntimeException('The PDF book work folder could not be created.');
+        }
+
+        $pdfPath = $workDir.DIRECTORY_SEPARATOR.'book-'.bin2hex(random_bytes(6)).'.pdf';
+
+        try {
+            $this->renderer->render($book['html'], $pdfPath);
+
+            $bytes = is_file($pdfPath) ? (string) file_get_contents($pdfPath) : '';
+
+            if ($bytes === '' || strncmp($bytes, '%PDF', 4) !== 0) {
+                throw new RuntimeException('The PDF book could not be generated.');
+            }
+
+            $saved = $this->store($year, $month, $language, $bytes);
+
+            return [
+                'filename' => $saved['filename'],
+                'archive_path' => $saved['archive_path'],
+                'bytes' => $saved['bytes'],
+                'content' => $bytes,
+            ];
+        } finally {
+            @unlink($pdfPath);
+        }
+    }
+
+    /**
+     * Build the book HTML for one language and one month. The admin's browser
+     * prints this HTML to PDF, so the server needs no Chrome or proc_open.
+     *
+     * @return array{filename: string, html: string}
+     */
+    public function html(int $year, int $month, string $language): array
+    {
         $language = strtolower(trim($language));
         $known = collect($this->repository->languages())->firstWhere('code', $language);
 
@@ -106,42 +146,55 @@ class MonthlyBookService
         $labels = $this->labels->get($language);
         $editor = $this->resolveEditor($language, $monthYear, $labels);
         $extra = $this->extras->resolve($language, $monthYear);
-        $html = $this->html->build($language, $year, $month, $collected['devotions'], $editor, $extra);
+        $code = strtoupper($language);
+        $monthAbbr = strtoupper(DateInput::monthAbbr($month));
 
-        $workDir = storage_path('app/book-tmp');
+        return [
+            'filename' => "{$code}-{$monthAbbr}-{$year}.pdf",
+            'html' => $this->html->build($language, $year, $month, $collected['devotions'], $editor, $extra),
+        ];
+    }
 
-        if (! is_dir($workDir) && ! @mkdir($workDir, 0775, true) && ! is_dir($workDir)) {
-            throw new RuntimeException('The PDF book work folder could not be created.');
+    /**
+     * Save a PDF that the admin printed from the browser in the same place as
+     * a generated book, so the Downloads page offers it.
+     *
+     * @return array{filename: string, archive_path: string, bytes: int}
+     */
+    public function storeUploaded(int $year, int $month, string $language, string $bytes): array
+    {
+        $language = strtolower(trim($language));
+        $known = collect($this->repository->languages())->firstWhere('code', $language);
+
+        if (! $known) {
+            throw ValidationException::withMessages(['language' => ['Choose a supported language.']]);
         }
 
-        $pdfPath = $workDir.DIRECTORY_SEPARATOR.'book-'.bin2hex(random_bytes(6)).'.pdf';
-
-        try {
-            $this->renderer->render($html, $pdfPath);
-
-            $bytes = is_file($pdfPath) ? (string) file_get_contents($pdfPath) : '';
-
-            if ($bytes === '' || strncmp($bytes, '%PDF', 4) !== 0) {
-                throw new RuntimeException('The PDF book could not be generated.');
-            }
-
-            $code = strtoupper($language);
-            $monthAbbr = strtoupper(DateInput::monthAbbr($month));
-            $filename = "{$code}-{$monthAbbr}-{$year}.pdf";
-            $prefix = trim((string) config('honey.books.prefix', 'books'), '/');
-            $relative = "{$code}/{$year}/{$filename}";
-            $disk = Storage::disk((string) config('honey.uploads.archive_disk', 'local'));
-            $disk->put("{$prefix}/{$relative}", $bytes);
-
-            return [
-                'filename' => $filename,
-                'archive_path' => "{$prefix}/{$relative}",
-                'bytes' => strlen($bytes),
-                'content' => $bytes,
-            ];
-        } finally {
-            @unlink($pdfPath);
+        if (strncmp($bytes, '%PDF', 4) !== 0) {
+            throw ValidationException::withMessages(['file' => ['The uploaded file is not a PDF. Save the print page as PDF and upload it again.']]);
         }
+
+        return $this->store($year, $month, $language, $bytes);
+    }
+
+    /**
+     * @return array{filename: string, archive_path: string, bytes: int}
+     */
+    private function store(int $year, int $month, string $language, string $bytes): array
+    {
+        $code = strtoupper($language);
+        $monthAbbr = strtoupper(DateInput::monthAbbr($month));
+        $filename = "{$code}-{$monthAbbr}-{$year}.pdf";
+        $prefix = trim((string) config('honey.books.prefix', 'books'), '/');
+        $relative = "{$code}/{$year}/{$filename}";
+        $disk = Storage::disk((string) config('honey.uploads.archive_disk', 'local'));
+        $disk->put("{$prefix}/{$relative}", $bytes);
+
+        return [
+            'filename' => $filename,
+            'archive_path' => "{$prefix}/{$relative}",
+            'bytes' => strlen($bytes),
+        ];
     }
 
     /**

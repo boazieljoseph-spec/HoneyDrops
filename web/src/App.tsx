@@ -42,9 +42,14 @@ function PublicLayout({ children }: { children: ReactNode }) {
   );
 }
 
+const runtimeBase = (
+  (typeof window !== 'undefined' && (window as unknown as { __HD_BASE__?: string }).__HD_BASE__) ||
+  ''
+).replace(/\/+$/, '');
+
 export default function App() {
   return (
-    <BrowserRouter>
+    <BrowserRouter basename={runtimeBase || undefined}>
       <LanguageProvider>
         <ScrollToTop />
         <Routes>

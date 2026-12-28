@@ -10,13 +10,13 @@ export default defineConfig({
       // Close each proxied request. The PHP dev server is single-threaded and
       // stalls when a keep-alive connection stays open.
       '/api': {
-        target: 'http://127.0.0.1:8000',
+        target: 'http://127.0.0.1:8080',
         changeOrigin: true,
         agent: false,
         headers: { Connection: 'close' },
       },
       '/up': {
-        target: 'http://127.0.0.1:8000',
+        target: 'http://127.0.0.1:8080',
         changeOrigin: true,
         agent: false,
         headers: { Connection: 'close' },

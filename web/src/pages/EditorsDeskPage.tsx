@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { api, errorMessage, type EditorMessage, type EditorMessageIndexItem } from '../api';
+import { api, assetUrl, errorMessage, type EditorMessage, type EditorMessageIndexItem } from '../api';
 import { monthYearLabel } from '../date';
 import { languageLabel, useLanguage } from '../language';
 import { Reveal } from '../parallax';
@@ -85,7 +85,7 @@ export function EditorsDeskPage() {
           <aside className="letter-aside">
             <Reveal>
               <figure className="photo-frame photo-frame--tall">
-                <img src="/images/editors-desk.jpg" alt="Hands folded in prayer over an open Bible" loading="lazy" />
+                <img src={assetUrl('/images/editors-desk.jpg')} alt="Hands folded in prayer over an open Bible" loading="lazy" />
                 <span className="photo-frame__label">
                   <DropMark size={26} />
                   <span>

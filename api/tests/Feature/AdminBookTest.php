@@ -405,6 +405,71 @@ class AdminBookTest extends TestCase
         $this->assertStringContainsString('hdBackWater', $html);
     }
 
+    public function test_book_html_is_returned_for_browser_print_without_chrome(): void
+    {
+        Storage::fake('local');
+        $this->makeMonth('ta', 2026, 12, true);
+
+        $response = $this->postJson('/api/v1/admin/books/html', [
+            'language' => 'ta',
+            'month' => 12,
+            'year' => 2026,
+        ])
+            ->assertOk()
+            ->assertJsonPath('data.filename', 'TA-DEC-2026.pdf');
+
+        $html = (string) $response->json('data.html');
+        $this->assertStringContainsString('sheet--cover', $html);
+        $this->assertStringContainsString('ta day 1', $html);
+        $this->assertStringContainsString('ta day 31', $html);
+        $this->assertStringNotContainsString('en day 1', $html);
+
+        // Nothing is stored until the admin uploads the printed PDF.
+        Storage::disk('local')->assertMissing('books/TA/2026/TA-DEC-2026.pdf');
+
+        $this->postJson('/api/v1/admin/books/html', [
+            'language' => 'te',
+            'month' => 12,
+            'year' => 2026,
+        ])->assertStatus(422)->assertJsonValidationErrors(['book']);
+    }
+
+    public function test_uploaded_printed_pdf_is_saved_and_served_from_downloads(): void
+    {
+        Storage::fake('local');
+        $this->makeMonth('ta', 2026, 12, true);
+
+        $notPdf = UploadedFile::fake()->createWithContent('TA-DEC-2026.pdf', 'not a pdf');
+        $this->post('/api/v1/admin/books/upload', [
+            'language' => 'ta',
+            'month' => 12,
+            'year' => 2026,
+            'file' => $notPdf,
+        ], ['Accept' => 'application/json'])->assertStatus(422);
+
+        $pdf = UploadedFile::fake()->createWithContent('TA-DEC-2026.pdf', "%PDF-1.4\n% printed book\n%%EOF\n");
+        $this->post('/api/v1/admin/books/upload', [
+            'language' => 'ta',
+            'month' => 12,
+            'year' => 2026,
+            'file' => $pdf,
+        ], ['Accept' => 'application/json'])
+            ->assertOk()
+            ->assertJsonPath('message', 'TA-DEC-2026.pdf is saved. The Downloads page now offers this book.')
+            ->assertJsonPath('data.languages.1.generated', true);
+
+        Storage::disk('local')->assertExists('books/TA/2026/TA-DEC-2026.pdf');
+        Storage::disk('local')->assertMissing('archival/TA/2026/TA-DEC-2026.pdf');
+
+        $this->getJson('/api/v1/downloads?language=ta&year=2026&month=12')
+            ->assertOk()
+            ->assertJsonPath('data.0.filename', 'TA-DEC-2026.pdf')
+            ->assertJsonPath('data.0.generated', true);
+
+        $download = $this->get('/api/v1/downloads/2026/12/ta')->assertOk();
+        $this->assertStringContainsString('printed book', $download->streamedContent());
+    }
+
     /**
      * @param  array<int, int>  $skipDays
      */

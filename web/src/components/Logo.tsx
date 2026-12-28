@@ -1,10 +1,12 @@
+import { assetUrl } from '../api';
+
 type LogoProps = {
   tone?: 'light' | 'dark';
   compact?: boolean;
 };
 
 export function DropMark({ size = 38 }: { size?: number }) {
-  return <img src="/images/honey-drops-mark.png" width={size} height={size} alt="" aria-hidden="true" className="drop-mark" />;
+  return <img src={assetUrl('/images/honey-drops-mark.png')} width={size} height={size} alt="" aria-hidden="true" className="drop-mark" />;
 }
 
 export function Logo({ tone = 'light', compact = false }: LogoProps) {

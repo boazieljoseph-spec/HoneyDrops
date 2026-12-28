@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type MouseEvent as ReactMouseEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { api, ApiError, type Devotion, type DownloadItem, type EditorMessage } from '../api';
+import { api, ApiError, assetUrl, type Devotion, type DownloadItem, type EditorMessage } from '../api';
 import { formatLong, formatShort, isValidISO, monthYearLabel, todayISO } from '../date';
 import { languageName, useLanguage } from '../language';
 import { Reveal, TiltCard } from '../parallax';
@@ -273,7 +273,7 @@ export function HomePage() {
               <aside className="today-aside">
                 <Reveal>
                   <figure className="today-photo">
-                    <img src="/images/today-nativity.jpg" alt="Nativity scene under a starry sky" loading="lazy" />
+                    <img src={assetUrl('/images/today-nativity.jpg')} alt="Nativity scene under a starry sky" loading="lazy" />
                     <span className="today-photo__badge">
                       <IconSparkle size={12} /> HONEY DROPS DAILY
                     </span>
@@ -486,7 +486,7 @@ export function HomePage() {
         <div className="container editors-grid">
           <Reveal className="editors-visual">
             <div className="photo-frame">
-              <img src="/images/editors-desk.jpg" alt="Hands folded in prayer over an open Bible" loading="lazy" />
+              <img src={assetUrl('/images/editors-desk.jpg')} alt="Hands folded in prayer over an open Bible" loading="lazy" />
               <span className="photo-frame__label">
                 <DropMark size={26} />
                 <span>
@@ -568,7 +568,7 @@ export function HomePage() {
               </div>
 
               <div className="support-banner__visual">
-                <img src="/images/support-seedling.jpg" alt="Hands holding a young seedling" loading="lazy" />
+                <img src={assetUrl('/images/support-seedling.jpg')} alt="Hands holding a young seedling" loading="lazy" />
                 <div className="support-badge">
                   <span className="support-badge__icon">
                     <DropMark size={26} />
